@@ -463,8 +463,8 @@
       "_comment_property_type_conditions": "아파트만, 100세대 이하 불가 (101세대 이상)",
       "min_kb_price": 20000,
       "_comment_min_kb_price": "시세 2억 미만 불가 (정확히 2억은 가능)",
-      "max_amount_limit": 200000,
-      "_comment_max_amount_limit": "최대 한도 20억 (총실행 = 대환원금 + 가용)",
+      "max_amount_limit": 100000,
+      "_comment_max_amount_limit": "최대 한도 10억 (총실행 = 대환원금 + 가용)",
       "max_amount_limit_applies_to_total": true,
       "min_months_since_ownership_transfer": 3,
       "ownership_transfer_caption_only": true,
@@ -1745,6 +1745,9 @@
       "_comment_property_type_conditions": "아파트·오피스텔, 100세대 이하 불가 (101세대 이상)",
       "min_kb_price": 20000,
       "_comment_min_kb_price": "시세 2억 미만 불가 (정확히 2억은 가능)",
+      "max_amount_limit": 100000,
+      "_comment_max_amount_limit": "최대 한도 10억 (총실행 = 대환원금 + 가용)",
+      "max_amount_limit_applies_to_total": true,
       "corporate_business_restriction": {
         "enabled": false,
         "keywords": [
