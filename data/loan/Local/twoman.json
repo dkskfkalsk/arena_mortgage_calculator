@@ -50,6 +50,19 @@
     "대지권미등기"
   ],
   "_comment_additional_restricted_keywords": "특이사항·구분에 대지권미등기가 있으면 취급 불가 멘트 (공백 무시)",
+  "validation_rules": {
+    "enabled": true,
+    "restricted_keywords": {
+      "check_fields": [
+        "special_notes"
+      ],
+      "keywords": [
+        "별도등기"
+      ],
+      "error_message": "특이사항/요청사항에 '{keywords}'가 포함되어 취급 불가합니다",
+      "_comment": "별도등기 포함 시 취급 불가 (등기부 파싱 시 '별도등기 있음'으로 special_notes 유입). IM SOHO/MG와 동일 패턴"
+    }
+  },
   "min_birth_year": 1958,
   "_comment_min_birth_year": "1958년생부터 취급. 1957년생 이하는 불가. 출생연도가 없으면 max_age로 본다",
   "min_birth_year_error_message": "1957년생부터 취급 불가입니다 (현재 {birth_year}년생)",
@@ -150,7 +163,7 @@
   ],
   "conditions": [
     "*가계자금",
-    "*KB등재 아파트·주상복합만 취급 (200세대 이상, 1개동 불가, 대지권 미등기 불가, 오피스텔 불가, KB AI시세 불가)",
+    "*KB등재 아파트·주상복합만 취급 (200세대 이상, 1개동 불가, 대지권 미등기·별도등기 불가, 오피스텔 불가, KB AI시세 불가)",
     "*지분대출 불가 (공동명의 동의조건 가능)",
     "*재건축 4단계까지 취급 (5단계부터 불가)",
     "*KB시세 1억 미만은 1순위만 취급 (대환 가능, 세입자 있으면 불가)",
