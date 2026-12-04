@@ -1222,26 +1222,30 @@ class RegistryParser:
                 initial_amount = amount_match.group(1)
                 
                 # 같은 순위의 근저당권 변경 사항 확인 (요약 블록 내 + 을구)
-                # 패턴: "N-M 근저당권 변경" 또는 "N-M 근저당권증액" 또는 "N-M 근저당권감액"
-                change_pattern = rf'{rank}\s*-\s*\d+\s*근저당권\s*(?:변경|증액|감액)'
-                change_amounts = []
-                # 1) 요약 블록 내 변경 사항 (4-2 근저당권변경 등)
-                for change_match in re.finditer(change_pattern, rank_block, re.IGNORECASE):
-                    change_start = change_match.start()
-                    change_block = rank_block[change_start:change_start + 300]
-                    change_amount_match = re.search(r'채권최고액[\s\S]*?금?\s*([\d,]+)\s*원', change_block)
-                    if change_amount_match:
-                        change_amounts.append(change_amount_match.group(1))
-                # 2) 을구에서도 변경 사항 확인
-                for change_match in re.finditer(change_pattern, eulgu_text, re.IGNORECASE):
-                    change_start = change_match.start()
-                    change_block = eulgu_text[change_start:change_start + 500]
-                    change_amount_match = re.search(r'채권최고액[\s\S]*?금?\s*([\d,]+)\s*원', change_block)
-                    if change_amount_match:
-                        change_amounts.append(change_amount_match.group(1))
-                
-                # 가장 마지막 변경 금액이 있으면 그것을 사용, 없으면 초기 설정 금액 사용
-                amount = change_amounts[-1] if change_amounts else initial_amount
+                # 요약: "5-4 근저당권변경" / 을구 본문: "5-4 5번근저당권변경"
+                # (?<!\d) 없으면 "15-2"가 5번의 "5-2"로 잡혀 뒤 순위 채권최고액이 덮어쓴다.
+                rank_boundary = r'(?<!\d)' if str(rank).isdigit() else ''
+                change_pattern = (
+                    rf'{rank_boundary}{re.escape(str(rank))}\s*-\s*(\d+)\s*'
+                    rf'(?:\d+\s*번\s*)?근저당권\s*(?:변경|증액|감액)'
+                )
+                # 부기번호가 가장 큰 변경이 현재 채권최고액. 같은 부기가 요약·본문에 반복되면 나중 값을 쓴다.
+                change_by_sub = {}
+
+                def _collect_changes(source: str, window: int) -> None:
+                    for change_match in re.finditer(change_pattern, source, re.IGNORECASE):
+                        sub_no = int(change_match.group(1))
+                        change_block = source[change_match.start():change_match.start() + window]
+                        change_amount_match = re.search(
+                            r'채권최고액[\s\S]*?금?\s*([\d,]+)\s*원',
+                            change_block,
+                        )
+                        if change_amount_match:
+                            change_by_sub[sub_no] = change_amount_match.group(1)
+
+                _collect_changes(rank_block, 300)
+                _collect_changes(eulgu_text, 500)
+                amount = change_by_sub[max(change_by_sub)] if change_by_sub else initial_amount
                 
                 # 날짜 추출
                 date_pattern = r'(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일'
