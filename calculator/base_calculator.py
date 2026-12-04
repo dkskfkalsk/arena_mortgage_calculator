@@ -349,6 +349,48 @@ def detect_rental_business_caption(property_data: Optional[Dict[str, Any]]) -> b
     )
 
 
+def _enabled_keyword_interest_rules(bank_config: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """common_conditions.keyword_interest_additions 중 금융사 JSON toggle이 켜진 규칙."""
+    cfg = _load_common_conditions().get("keyword_interest_additions") or {}
+    enabled: List[Dict[str, Any]] = []
+    for rule in cfg.get("rules") or []:
+        if not isinstance(rule, dict):
+            continue
+        toggle_key = rule.get("toggle_key")
+        default_enabled = bool(rule.get("default_enabled", False))
+        if toggle_key and not bool((bank_config or {}).get(toggle_key, default_enabled)):
+            continue
+        if not toggle_key and not default_enabled:
+            continue
+        enabled.append(rule)
+    return enabled
+
+
+def collect_keyword_interest_additions(
+    property_data: Optional[Dict[str, Any]],
+    bank_config: Optional[Dict[str, Any]],
+) -> Tuple[float, List[str]]:
+    """
+    켜진 키워드 금리 가산 규칙의 합산 %p와 한도 아래 멘트.
+    키워드·가산폭·멘트는 common_conditions.keyword_interest_additions.
+    """
+    total_add = 0.0
+    captions: List[str] = []
+    if not property_data:
+        return total_add, captions
+    for rule in _enabled_keyword_interest_rules(bank_config):
+        if not _text_has_condition_keyword(property_data, rule):
+            continue
+        try:
+            total_add += float(rule.get("rate_add") or 0)
+        except (TypeError, ValueError):
+            pass
+        caption = rule.get("caption_message")
+        if caption and caption not in captions:
+            captions.append(str(caption))
+    return total_add, captions
+
+
 def _to_float_or_none(value: Any) -> Optional[float]:
     if value is None or isinstance(value, bool):
         return None
@@ -1172,6 +1214,8 @@ class BaseCalculator:
         # 임대사업자 안내 멘트 (common_conditions.rental_business_caption, 금융사 JSON rental_business_caption_enabled)
         # 거절이 아님 — 한도는 그대로 산출하고, 한도가 나온 회신 아래에 caption_message만 붙인다.
         self._apply_rental_business_caption(property_data)
+        # 키워드 금리 가산 멘트 (common_conditions.keyword_interest_additions). 실제 금리 가산은 get_interest_rate 마지막.
+        self._apply_keyword_interest_captions(property_data)
         
         # 모든 검증 오류를 수집
         validation_errors = []
@@ -3951,6 +3995,19 @@ class BaseCalculator:
             self._condition_captions.append(message)
             print(f"DEBUG: BaseCalculator.calculate - {self.bank_name} 임대사업자 안내 멘트: {message}")
 
+    def _apply_keyword_interest_captions(self, property_data: Dict[str, Any]) -> None:
+        """
+        키워드 금리 가산 안내 멘트.
+        키워드·문구는 common_conditions.keyword_interest_additions, 금융사 JSON은 toggle만.
+        한도 산출은 막지 않고 _condition_captions에 멘트만 남긴다
+        (formatter는 실제 한도가 있을 때만 condition_captions를 출력).
+        """
+        _, captions = collect_keyword_interest_additions(property_data, self.config)
+        for message in captions:
+            if message not in self._condition_captions:
+                self._condition_captions.append(message)
+                print(f"DEBUG: BaseCalculator.calculate - {self.bank_name} 키워드 금리 가산 멘트: {message}")
+
     def _apply_seizure_and_delinquency(
         self, property_data: Dict[str, Any]
     ) -> Tuple[Dict[str, Any], Optional[str]]:
@@ -5311,6 +5368,29 @@ class BaseCalculator:
         except (TypeError, ValueError):
             return False
 
+    def _apply_keyword_interest_to_rate_dict(
+        self, rate_dict: Optional[Dict[str, Any]]
+    ) -> Dict[str, Any]:
+        """금리 확정 결과에 common_conditions.keyword_interest_additions 가산을 한 번만 더한다."""
+        if not rate_dict:
+            return rate_dict or {}
+        add, _ = collect_keyword_interest_additions(
+            getattr(self, "_current_property_data", None), self.config
+        )
+        if not add:
+            return rate_dict
+        out = dict(rate_dict)
+        ir = out.get("interest_rate")
+        if ir is not None:
+            out["interest_rate"] = round(float(ir) + add, 2)
+        rng = out.get("interest_rate_range")
+        if rng and len(rng) >= 2:
+            out["interest_rate_range"] = (
+                round(float(rng[0]) + add, 2),
+                round(float(rng[1]) + add, 2),
+            )
+        return out
+
     def _collect_caption_rule_messages(
         self, property_data: Optional[Dict[str, Any]]
     ) -> List[str]:
@@ -5933,6 +6013,20 @@ class BaseCalculator:
         """
         신용등급별 금리 조회
         OK 저축은행의 경우 신용점수 범위별 스프레드 + CoFix + 급지별 가산금리 방식 지원
+        키워드 금리 가산(common_conditions.keyword_interest_additions)은 산출 후 한 번만 더한다.
+        """
+        result = self._get_interest_rate_core(credit_score, credit_grade, ltv, region_grade)
+        return self._apply_keyword_interest_to_rate_dict(result)
+
+    def _get_interest_rate_core(
+        self,
+        credit_score: Optional[int],
+        credit_grade: Optional[int],
+        ltv: int,
+        region_grade: Optional[Union[int, str]] = None
+    ) -> Dict[str, Any]:
+        """
+        신용등급별 금리 조회 (키워드 가산 전)
         
         Args:
             credit_score: 신용점수 (없으면 None)

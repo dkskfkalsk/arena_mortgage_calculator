@@ -370,69 +370,69 @@
       "show_interest_rate_range": false,
       "primary_interest_rates_by_ltv": {
         "60": {
-          "1": 11,
-          "2": 11,
-          "3": 11,
-          "4": 11,
-          "5": 11,
-          "6": 11,
-          "7": 11,
-          "8": 11
+          "1": 11.4,
+          "2": 11.4,
+          "3": 11.4,
+          "4": 11.4,
+          "5": 11.4,
+          "6": 11.4,
+          "7": 11.4,
+          "8": 11.4
         },
         "70": {
-          "1": 11,
-          "2": 11,
-          "3": 11,
-          "4": 11,
-          "5": 11,
-          "6": 11,
-          "7": 11,
-          "8": 11
+          "1": 11.4,
+          "2": 11.4,
+          "3": 11.4,
+          "4": 11.4,
+          "5": 11.4,
+          "6": 11.4,
+          "7": 11.4,
+          "8": 11.4
         },
         "75": {
-          "1": 11,
-          "2": 11,
-          "3": 11,
-          "4": 11,
-          "5": 11,
-          "6": 11,
-          "7": 11,
-          "8": 11
+          "1": 11.4,
+          "2": 11.4,
+          "3": 11.4,
+          "4": 11.4,
+          "5": 11.4,
+          "6": 11.4,
+          "7": 11.4,
+          "8": 11.4
         }
       },
       "subordinate_interest_rates_by_ltv": {
         "60": {
-          "1": 11,
-          "2": 11,
-          "3": 11,
-          "4": 11,
-          "5": 11,
-          "6": 11,
-          "7": 11,
-          "8": 11
+          "1": 11.4,
+          "2": 11.4,
+          "3": 11.4,
+          "4": 11.4,
+          "5": 11.4,
+          "6": 11.4,
+          "7": 11.4,
+          "8": 11.4
         },
         "70": {
-          "1": 11,
-          "2": 11,
-          "3": 11,
-          "4": 11,
-          "5": 11,
-          "6": 11,
-          "7": 11,
-          "8": 11
+          "1": 11.4,
+          "2": 11.4,
+          "3": 11.4,
+          "4": 11.4,
+          "5": 11.4,
+          "6": 11.4,
+          "7": 11.4,
+          "8": 11.4
         },
         "75": {
-          "1": 11,
-          "2": 11,
-          "3": 11,
-          "4": 11,
-          "5": 11,
-          "6": 11,
-          "7": 11,
-          "8": 11
+          "1": 11.4,
+          "2": 11.4,
+          "3": 11.4,
+          "4": 11.4,
+          "5": 11.4,
+          "6": 11.4,
+          "7": 11.4,
+          "8": 11.4
         }
       },
-      "_comment_interest_rates": "11% 고정",
+      "_comment_interest_rates": "11.4% 고정",
       "credit_score_to_grade": {
         "915-1000": 1,
         "875-914": 2,
@@ -474,7 +474,12 @@
         "가등기",
         "매매잔금"
       ],
-      "_comment_additional_restricted_keywords": "가등기·매매잔금 불가 (경매취하자금은 공통 불가 키워드)",
+      "_comment_additional_restricted_keywords": "가등기·매매잔금 불가. 경매취하자금은 allowed_restricted_keywords + auction_withdrawal_rate_add_enabled",
+      "allowed_restricted_keywords": [
+        "경매취하자금"
+      ],
+      "auction_withdrawal_rate_add_enabled": true,
+      "_comment_auction_withdrawal_rate_add_enabled": "경매취하자금 1%p 가산·멘트. 키워드·문구는 data/common/common_conditions.json의 keyword_interest_additions (id=auction_withdrawal)",
       "corporate_business_restriction": {
         "enabled": false,
         "keywords": [
@@ -1766,6 +1771,8 @@
         "경매취하자금"
       ],
       "_comment_allowed_restricted_keywords": "공통 불가 키워드 중 경매취하자금 취급 가능. 가등기도 불가 키워드에 넣지 않아 취급 가능",
+      "auction_withdrawal_rate_add_enabled": true,
+      "_comment_auction_withdrawal_rate_add_enabled": "경매취하자금 1%p 가산·멘트. 키워드·문구는 data/common/common_conditions.json의 keyword_interest_additions (id=auction_withdrawal)",
       "caption_rules": [
         {
           "keywords": [

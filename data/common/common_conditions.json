@@ -1,5 +1,5 @@
 {
-  "_comment": "금융사 공통 조건 정의 (tenant_consent 세입자 미동의, seizure 압류·가압류, delinquency 연체중, foreigner 외국인 비자, rental_business_caption 임대사업자 안내 멘트, reconstruction 재건축 단계, always_restricted_keywords 공통 불가 키워드, senior_lien_basis 선순위 차감 기준, ltv_adjustments LTV 조정). 금융사 JSON(data/banks, data/loan)에는 켜고 끄는 값·규칙만 적고, 키워드·문구·프리셋은 여기서 관리한다. 이 파일은 data/banks·data/loan 밖에 있어야 한다(그 폴더의 JSON은 모두 금융사로 로드됨).",
+  "_comment": "금융사 공통 조건 정의 (tenant_consent 세입자 미동의, seizure 압류·가압류, delinquency 연체중, foreigner 외국인 비자, rental_business_caption 임대사업자 안내 멘트, reconstruction 재건축 단계, always_restricted_keywords 공통 불가 키워드, keyword_interest_additions 키워드 금리 가산(경매취하자금 등), senior_lien_basis 선순위 차감 기준, ltv_adjustments LTV 조정). 금융사 JSON(data/banks, data/loan)에는 켜고 끄는 값·규칙만 적고, 키워드·문구·프리셋은 여기서 관리한다. 이 파일은 data/banks·data/loan 밖에 있어야 한다(그 폴더의 JSON은 모두 금융사로 로드됨).",
 
   "tenant_consent": {
     "_comment": "세입자 동의/미동의 조건. 특이사항·요청사항·거주여부에 미동의 키워드가 있으면, 금융사 JSON의 toggle_key로 전세·월세별 진행 가능 여부를 판정한다. 불가면 한도 미산출(reject_message), 가능하면 한도 아래 allowed_message.",
@@ -127,6 +127,30 @@
     "_comment": "전 금융사 공통 취급 불가 키워드 (특이사항·물건구분에서 검사). 금융사별 추가 키워드는 금융사 JSON의 additional_restricted_keywords, 이 중 취급하는 키워드는 금융사 JSON의 allowed_restricted_keywords로 뺀다",
     "keywords": ["경매취하자금"],
     "error_message": "특이사항에 '{keywords}'가 포함되어 취급 불가합니다"
+  },
+
+  "keyword_interest_additions": {
+    "_comment": "특이사항·요청사항 키워드가 있으면 산출 금리에 %p를 더하고, 한도가 나온 회신 아래에 안내 멘트를 붙인다. 키워드·가산폭·멘트는 여기(rules)에서만 관리한다. 금융사 JSON에는 toggle_key만 true로 켠다. 취급 불가 해제는 이 블록이 아니라 always_restricted_keywords + allowed_restricted_keywords다. 가산을 켜도 허용 목록에 없으면 여전히 부결된다.",
+    "_comment_where": "찾는 위치: data/common/common_conditions.json → keyword_interest_additions.rules[]. 현재 규칙 id=auction_withdrawal (경매취하자금). 계산: calculator/base_calculator.py get_interest_rate가 금리 확정 후 한 번만 가산. 멘트: condition_captions (한도 아래).",
+    "_comment_bank_json": "금융사·상품 JSON 예: \"allowed_restricted_keywords\": [\"경매취하자금\"], \"auction_withdrawal_rate_add_enabled\": true. 허용만 하고 가산은 빼려면 allowed만 두고 toggle은 생략(기본 false).",
+    "_comment_new_rule": "다른 키워드 가산을 추가할 때: 이 rules 배열에 객체를 하나 더 넣고, toggle_key는 금융사 JSON에 아직 없는 새 이름. keywords·detect_fields·rate_add·caption_message를 적는다. 금융사 쪽에 키워드 배열을 복붙하지 말 것.",
+    "rules": [
+      {
+        "id": "auction_withdrawal",
+        "_comment": "경매취하자금. 기본은 always_restricted_keywords로 전 금융사 불가. 취급 상품만 (1) allowed_restricted_keywords에 '경매취하자금' (2) 아래 toggle_key를 true. 켜진 상품은 기본금리+rate_add (예: 경인 MG 11.4 → 12.4) + caption_message.",
+        "_comment_current_banks": "현재 켠 상품: data/loan/FSS/kyoungin.json 경인대부(사업자금-MG), 경인대부(가계자금). 메리츠·메리츠특판은 허용·가산 모두 없음(공통 불가 유지).",
+        "toggle_key": "auction_withdrawal_rate_add_enabled",
+        "_comment_toggle_key": "금융사 JSON(대부 products[] 안에도 가능)에 true면 가산·멘트 적용, 없거나 false면 금리 그대로. 기본 false — 새 금융사는 자동 가산되지 않음",
+        "default_enabled": false,
+        "keywords": ["경매취하자금"],
+        "detect_fields": ["special_notes", "requests"],
+        "_comment_detect_fields": "특이사항·요청사항에서 찾는다. 띄어쓰기·쉼표는 지우고 비교 ('경매 취하 자금'도 매칭)",
+        "rate_add": 1.0,
+        "_comment_rate_add": "기본 금리에 더하는 %p. 11.4% 고정 상품이면 경매취하자금일 때 12.4%",
+        "caption_message": "*경매취하자금 1%p 금리 가산",
+        "_comment_caption_message": "한도가 나온 금융사 회신 아래 한 줄. 한도 미산출(부결)이면 formatter가 condition_captions를 생략"
+      }
+    ]
   },
 
   "senior_lien_basis": {
