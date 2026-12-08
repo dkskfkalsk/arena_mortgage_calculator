@@ -27,8 +27,8 @@
   "_comment_max_limit_only": "상품별 최대 LTV 한도만 산출",
   "hide_credit_grade": true,
   "show_region_grade": false,
-  "min_amount": 1000,
-  "_comment_min_amount": "최소 진행금액 1천만원 (전 상품)",
+  "min_amount": 3000,
+  "_comment_min_amount": "최소 진행금액 3천만원 (전 상품)",
   "_comment_credit": "신용등급 제한 없음 (max_credit_grade 미설정)",
   "price_sources": {
     "kb_price": 1,
