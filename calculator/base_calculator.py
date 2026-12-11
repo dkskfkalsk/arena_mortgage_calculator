@@ -2008,6 +2008,11 @@ class BaseCalculator:
         if max_ltv is None or max_ltv == 0:
             print(f"DEBUG: BaseCalculator.calculate - max_ltv is None or 0 for grade {grade}, returning None")  # 추가
             return None
+
+        intake_error = self._temporary_intake_error(grade, kb_price, property_data)
+        if intake_error:
+            print(f"DEBUG: BaseCalculator.calculate - temporary_intake_rule: {intake_error}")
+            return self._error_result([intake_error])
         
         # 기준 LTV 이하 지역인 경우 해당 LTV를 최대 LTV로 사용
         if is_below_standard:
@@ -5742,6 +5747,58 @@ class BaseCalculator:
         
         return False
     
+    def _temporary_intake_error(
+        self,
+        grade: Optional[Union[int, str]],
+        kb_price: Optional[float],
+        property_data: Dict[str, Any],
+    ) -> Optional[str]:
+        """
+        temporary_intake_rule: 허용 급지이고 선순위 LTV가 기준 초과일 때만 취급.
+        선순위 LTV는 이 금융사의 차감 기준(원금 또는 채권최고액) / 적용 시세.
+        """
+        rule = self.config.get("temporary_intake_rule") or {}
+        if not rule.get("enabled"):
+            return None
+
+        allowed = set()
+        for value in rule.get("allowed_grades") or []:
+            try:
+                allowed.add(int(value))
+            except (TypeError, ValueError):
+                continue
+        try:
+            grade_int = int(grade)
+        except (TypeError, ValueError):
+            grade_int = None
+
+        if grade_int not in allowed:
+            shown = f"{grade_int}급지" if grade_int is not None else "해당 급지"
+            return f"{shown}는 취급 불가입니다 (1~2급지만 취급)"
+
+        threshold = rule.get("existing_ltv_gt")
+        if threshold is None:
+            return None
+        try:
+            price = float(kb_price)
+            limit = float(threshold)
+        except (TypeError, ValueError):
+            return None
+        if price <= 0:
+            return None
+
+        senior = 0.0
+        for mortgage in property_data.get("mortgages") or []:
+            senior += self._lien_deduction_amount(mortgage)
+        existing_ltv = senior / price * 100
+        print(
+            f"DEBUG: temporary_intake_rule - 선순위 {senior}만원 / 시세 {price}만원 "
+            f"= LTV {existing_ltv:.2f}% (기준 {limit}% 초과)"
+        )
+        if existing_ltv <= limit:
+            return f"LTV {existing_ltv:.2f}%는 {limit:g}% 이하라 취급 불가입니다 (LTV {limit:g}% 초과만 취급)"
+        return None
+
     def _use_principal_for_calculation(self) -> bool:
         """
         남는 선순위 차감 기준.

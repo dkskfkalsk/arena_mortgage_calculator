@@ -333,6 +333,12 @@
     "인천광역시제물포구송림동": 4,
     "인천광역시제물포구금곡동": 4
   },
+  "temporary_intake_rule": {
+    "enabled": true,
+    "_comment": "임시. enabled false면 아래 제한 없이 기존 max_ltv_by_grade로 산출. 1~2급지이고 선순위 LTV(채권최고액/적용시세)가 existing_ltv_gt 초과일 때만 취급. 78% 이하·3~4급지는 취급 불가",
+    "allowed_grades": [1, 2],
+    "existing_ltv_gt": 78
+  },
   "max_ltv_by_grade": {
     "1": 92,
     "1_b": 88,
@@ -559,6 +565,7 @@
     "_comment_multi_family_house": "공동주택"
   },
   "conditions": [
+    "*임시: 1~2급지이고 선순위 LTV 78% 초과만 취급 (3~4급지 불가, 78% 이하 불가)",
     "*대출 취급직전 1개월 이내 말소이력 있을 시 취급 불가",
     "*매출없는 사업자 부가세신고후 접수",
     "*5천이하 자택사업자 가능, 5천초과 소호사무실 계약필수"
