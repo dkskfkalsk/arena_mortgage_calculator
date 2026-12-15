@@ -91,6 +91,19 @@ def _fetch_month(lawd_cd: str, asset: str, deal_ymd: str) -> List[Dict[str, Any]
         raise RealEstateLookupError(f"{asset}/trade {lawd_cd} {deal_ymd}: {e}") from e
 
 
+def _fetch_month_or_skip(lawd_cd: str, asset: str, deal_ymd: str) -> Optional[List[Dict[str, Any]]]:
+    """한 달 조회. 실패하면 한 번 더 부르고, 그래도 실패하면 None(그 달만 건너뜀)."""
+    last_error: Optional[BaseException] = None
+    for attempt in range(1, 3):
+        try:
+            return _fetch_month(lawd_cd, asset, deal_ymd)
+        except RealEstateLookupError as e:
+            last_error = e
+            logger.warning("실거래가 %s 조회 실패 (시도 %s/2): %s", deal_ymd, attempt, e)
+    logger.warning("실거래가 %s 조회를 건너뜀: %s", deal_ymd, last_error)
+    return None
+
+
 def find_same_area_trade(
     lawd_cd: str,
     complex_name: str,
@@ -101,14 +114,25 @@ def find_same_area_trade(
     """같은 단지·같은 면적의 가장 최근 매매 1건. max_months 안에 없으면 None.
 
     최근 1년치씩 병렬 조회하고, 동일 면적이 나오면 더 과거는 조회하지 않는다.
+    한 달이 실패해도 그 달만 건너뛰고 나머지를 본다.
+    한 묶음(12개월)이 전부 실패하면 RealEstateLookupError.
     """
     months = list(_months_back(max_months))
     with ThreadPoolExecutor(max_workers=MONTHS_PER_BATCH) as pool:
         for start in range(0, len(months), MONTHS_PER_BATCH):
             batch = months[start:start + MONTHS_PER_BATCH]
+            fetched = list(pool.map(
+                lambda ymd: _fetch_month_or_skip(lawd_cd, asset, ymd),
+                batch,
+            ))
+            if all(items is None for items in fetched):
+                raise RealEstateLookupError(
+                    f"{asset}/trade {lawd_cd}: {batch[0]}–{batch[-1]} 전체 조회 실패"
+                )
             matches = [
                 item
-                for items in pool.map(lambda ymd: _fetch_month(lawd_cd, asset, ymd), batch)
+                for items in fetched
+                if items
                 for item in items
                 if _same_complex(item.get("name", ""), complex_name)
                 and _same_area(item.get("area_m2"), registry_area)
