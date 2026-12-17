@@ -41,6 +41,33 @@ def _format_grade_range(grades: Set[int]) -> str:
     return f"{min_g}~{max_g}" if min_g != max_g else str(min_g)
 
 
+def _progress_priority_text(mortgages: Optional[List[Dict[str, Any]]]) -> Tuple[str, bool]:
+    """
+    대환 후 이번 대출의 진행 순위 문구.
+    남는 근저당이 앞으로 당겨지므로, 대환하는 원래 순위가 아니라
+    (남는 근저당 건수 + 1)이 진행 순위다.
+    예: 1·2·3 중 2만 대환 → 1과 3이 남아 진행은 3순위.
+    1순위를 대환하면 선순위.
+    Returns: (priority_text, is_primary_section)
+    """
+    if not mortgages:
+        return "선순위", True
+    refinance_mortgages = [m for m in mortgages if m.get("is_refinance", False)]
+    remaining_mortgages = [m for m in mortgages if not m.get("is_refinance", False)]
+    if refinance_mortgages:
+        refinance_priorities = [m.get("priority", 0) for m in refinance_mortgages if m.get("priority")]
+        min_refinance_priority = min(refinance_priorities) if refinance_priorities else None
+        if min_refinance_priority == 1:
+            return "선순위", False
+        if remaining_mortgages:
+            return f"{len(remaining_mortgages) + 1}순위", False
+        return "선순위", False
+    if remaining_mortgages:
+        max_remaining_priority = max(m.get("priority", 0) for m in remaining_mortgages)
+        return f"{max_remaining_priority + 1}순위", False
+    return "선순위", False
+
+
 def _compress_grade_results(results: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """
     등급별 산출 결과를 LTV별로 압축.
@@ -551,53 +578,7 @@ def format_all_results(
     is_primary_section = False  # 근저당권 없음 = 선순위
     if property_data:
         mortgages = property_data.get("mortgages", [])
-        if not mortgages:
-            priority_text = "선순위"
-            is_primary_section = True
-        elif mortgages:
-            # 대환하는 근저당권 확인
-            refinance_mortgages = [m for m in mortgages if m.get("is_refinance", False)]
-            remaining_mortgages = [m for m in mortgages if not m.get("is_refinance", False)]
-            
-            # 대환하는 근저당권이 있는 경우
-            if refinance_mortgages:
-                # 대환하는 근저당권 중 가장 낮은 순위 확인
-                refinance_priorities = [m.get("priority", 0) for m in refinance_mortgages if m.get("priority")]
-                min_refinance_priority = min(refinance_priorities) if refinance_priorities else None
-                
-                # 1순위를 대환하는 경우
-                if min_refinance_priority == 1:
-                    priority_text = "선순위"
-                else:
-                    # 남는 근저당권들을 순위 순으로 정렬
-                    remaining_mortgages_sorted = sorted(remaining_mortgages, key=lambda x: x.get("priority", 999))
-                    
-                    # 대환 후 순위 재배치
-                    # 남는 근저당권이 있으면 가장 높은 순위 찾기
-                    if remaining_mortgages_sorted:
-                        # 남는 근저당권 중 가장 높은 순위 (재배치 전 원래 순위)
-                        max_remaining_priority = max(m.get("priority", 0) for m in remaining_mortgages_sorted)
-                        # 진행 순위 = 가장 높은 남는 순위 + 1
-                        # 하지만 중간 순위를 대환하는 경우도 고려
-                        # 예: 1,2,3,4 중 2,3 대환 → 1은 1순위 유지, 4는 2순위로 올라감 → 진행: 3순위
-                        
-                        # 더 정확하게: 대환하는 순위 중 가장 낮은 순위가 진행 순위
-                        if min_refinance_priority:
-                            priority_text = f"{min_refinance_priority}순위"
-                    else:
-                        # 모든 근저당권을 대환하는 경우
-                        priority_text = "선순위"
-            else:
-                # 대환하지 않는 경우: 후순위 진행
-                if remaining_mortgages:
-                    # 남는 근저당권 중 가장 높은 순위 찾기
-                    max_remaining_priority = max(m.get("priority", 0) for m in remaining_mortgages)
-                    # 진행 순위 = 가장 높은 남는 순위 + 1
-                    next_priority = max_remaining_priority + 1
-                    priority_text = f"{next_priority}순위"
-                else:
-                    # 근저당권이 없는 경우
-                    priority_text = "선순위"
+        priority_text, is_primary_section = _progress_priority_text(mortgages)
     
     # 시세 적용 정보 확인 (property_data에서 kb_price_raw 확인)
     appraisal_price_info = None
