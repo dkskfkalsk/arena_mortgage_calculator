@@ -100,10 +100,13 @@ def analyze_payload(payload):
             result = analyze_pdf(tmp_path)
         except RegistryTextNotFoundError as exc:
             raise CalcHttpError(getattr(exc, "USER_MESSAGE", None) or RegistryTextNotFoundError.USER_MESSAGE)
-        summary = format_registry_result(result, caption, file_name, pdf_only=False)
+        skip_trade = bool(payload.get("skip_trade") or payload.get("skipTrade"))
+        summary = format_registry_result(
+            result, caption, file_name, pdf_only=False, skip_trade=skip_trade
+        )
         if summary and "KB 시세가 검색되지 않으므로" in summary:
             raise CalcHttpError(summary)
-        return {"ok": True, "summary": summary, "fileName": file_name}
+        return {"ok": True, "summary": summary, "fileName": file_name, "tradePending": skip_trade}
     finally:
         if tmp_path:
             try:
@@ -279,3 +282,45 @@ def calculate_payload(payload):
     message_text = merge_request(summary, request_text)
     result = calculate_from_text(message_text, kind)
     return {"ok": True, "result": result, "message": message_text, "kind": kind}
+
+
+def _summary_field(summary, label):
+    match = re.search(rf"^{label}\s*:\s*(.+)$", str(summary or ""), re.M)
+    return match.group(1).strip() if match else ""
+
+
+def _replace_trade_line(summary, trade_line):
+    text = str(summary or "")
+    if re.search(r"^실거래가\s*:", text, re.M):
+        if trade_line:
+            return re.sub(r"^실거래가\s*:.*$", trade_line, text, count=1, flags=re.M)
+        return re.sub(r"^실거래가\s*:.*\n?", "", text, count=1, flags=re.M)
+    if not trade_line:
+        return text
+    marker = "=========설정내역========="
+    if marker in text:
+        return text.replace(marker, trade_line + "\n" + marker, 1)
+    return text.rstrip() + "\n" + trade_line
+
+
+def fill_trade_payload(payload):
+    summary = str(payload.get("summary") or payload.get("limitSummary") or "")
+    if not summary.strip():
+        raise CalcHttpError("1차 정리문이 필요합니다.")
+    if re.search(r"^실거래가\s*:", summary, re.M) and "조회 중" not in summary:
+        return {"ok": True, "summary": summary, "tradePending": False}
+
+    from real_estate_search import lookup_registry_trade_line
+
+    address = _summary_field(summary, r"주\s*소")
+    area = _summary_field(summary, r"면\s*적")
+    property_type = _summary_field(summary, r"구\s*분")
+    complex_name = _summary_field(summary, r"단지명") or None
+    trade_line = lookup_registry_trade_line(
+        address,
+        area,
+        complex_name=complex_name,
+        property_type=property_type,
+    )
+    filled = _replace_trade_line(summary, trade_line)
+    return {"ok": True, "summary": filled, "tradePending": False, "tradeLine": trade_line or ""}

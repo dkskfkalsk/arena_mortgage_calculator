@@ -482,8 +482,9 @@ def extract_name_from_filename(file_name):
         return match.group(1).strip()
     return ""
 
-def format_registry_result(result, caption, file_name, pdf_only=False):
-    """등기부등본 분석 결과를 텔레그램 메시지 형식으로 포맷. pdf_only=True면 KB API·공공데이터·스크래핑 호출 없음"""
+def format_registry_result(result, caption, file_name, pdf_only=False, skip_trade=False):
+    """등기부등본 분석 결과를 텔레그램 메시지 형식으로 포맷. pdf_only=True면 KB API·공공데이터·스크래핑 호출 없음.
+    skip_trade=True면 실거래가 조회를 미루고 '실거래가 : 조회 중'만 넣는다."""
     import re
     
     # 캡션에서 추가 정보 추출
@@ -924,19 +925,22 @@ def format_registry_result(result, caption, file_name, pdf_only=False):
 
     # 국토부 실거래가: 등기부 면적과 정확히 같은 면적의 최근 매매 1건 (KB시세 유무와 무관)
     if should_call_kb_api:
-        try:
-            from real_estate_search import lookup_registry_trade_line
-            trade_line = lookup_registry_trade_line(
-                address,
-                area,
-                complex_name=(kb_result or {}).get("complex_name"),
-                property_type=property_type,
-            )
-            if trade_line:
-                lines.append(trade_line)
-                print(f"[WEBHOOK] {trade_line}", file=sys.stderr, flush=True)
-        except Exception as rt_e:
-            logger.warning("실거래가 조회 실패: %s", rt_e)
+        if skip_trade:
+            lines.append("실거래가 : 조회 중")
+        else:
+            try:
+                from real_estate_search import lookup_registry_trade_line
+                trade_line = lookup_registry_trade_line(
+                    address,
+                    area,
+                    complex_name=(kb_result or {}).get("complex_name"),
+                    property_type=property_type,
+                )
+                if trade_line:
+                    lines.append(trade_line)
+                    print(f"[WEBHOOK] {trade_line}", file=sys.stderr, flush=True)
+            except Exception as rt_e:
+                logger.warning("실거래가 조회 실패: %s", rt_e)
     
     # 근저당권 설정 내역
     lines.append(f"=========설정내역=========")

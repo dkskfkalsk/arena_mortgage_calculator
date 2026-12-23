@@ -48,6 +48,9 @@ class CalcHandler(BaseHTTPRequestHandler):
             elif self.action == "calculate":
                 from services.http_calc import calculate_payload
                 result = calculate_payload(payload)
+            elif self.action == "trade":
+                from services.http_calc import fill_trade_payload
+                result = fill_trade_payload(payload)
             else:
                 raise CalcHttpError("알 수 없는 요청입니다.", 404)
             send_json(self, 200, result)

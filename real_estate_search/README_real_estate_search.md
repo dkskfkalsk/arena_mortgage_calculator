@@ -35,7 +35,8 @@ KB시세 참고 : https://kbland.kr/c/62
    - `"51㎡/37.85㎡"` 처럼 공급/전용이 같이 있으면 전용(두 번째) 사용
 4. **기간**: 지난달부터 최대 5년(60개월) 거슬러 올라가며 찾고, 동일 면적이 나온 가장 최근 거래 1건만 사용
    - 1년치(12개월)씩 병렬 조회 → 찾으면 그 이전은 조회 안 함
-   - 한 달이 실패하면 그 달만 한 번 재시도하고, 그래도 실패하면 그 달은 건너뜀
+   - 한 달이 실패하면 재시도하지 않고 그 달만 건너뜀
+   - 전체 조회는 4.5초 안에 끝내고, 한 요청은 최대 3.2초만 기다림
    - 12개월 묶음이 전부 실패하면 `조회 실패` (더 과거는 조회하지 않음)
 5. **자산 유형**: 아파트·주상복합 → `apartment`, 오피스텔 → `officetel`, 연립/다세대 → `villa`, 그 외 → `apartment`
 
@@ -103,7 +104,7 @@ print(format_trade_line(trade))
 |----------|--------|------|
 | `REAL_ESTATE_PROXY_BASE_URL` | `https://k-skill-proxy.nomadamas.org` | 프록시 주소를 바꿀 때 |
 
-상수는 `molit_trade.py` 상단: `MAX_MONTHS`(조회 기간), `MONTHS_PER_BATCH`(병렬 단위), `REQUEST_TIMEOUT_SEC`.
+상수는 `molit_trade.py` 상단: `MAX_MONTHS`(조회 기간), `MONTHS_PER_BATCH`(병렬 단위), `LOOKUP_BUDGET_SEC`(전체 제한 시간), `READ_TIMEOUT_SEC`(한 요청 대기).
 
 ## 알아둘 점
 

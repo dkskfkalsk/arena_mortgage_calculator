@@ -1,5 +1,6 @@
 {
   "version": 2,
+  "regions": ["icn1"],
   "functions": {
     "api/webhook.py": {
       "maxDuration": 60
@@ -10,10 +11,12 @@
     "api/calculate.py": {
       "maxDuration": 60
     },
+    "api/trade.py": {
+      "maxDuration": 15
+    },
     "api/kb-households.js": {
       "memory": 1024,
       "maxDuration": 60
     }
   }
 }
-
