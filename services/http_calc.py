@@ -133,7 +133,7 @@ def _has_area(area):
         return False
 
 
-def calculate_banks_from_text(message_text):
+def calculate_from_text(message_text, kind="banks"):
     parser = MessageParser()
     property_data = parser.parse(message_text)
     has_meaningful_data = any([
@@ -155,7 +155,8 @@ def calculate_banks_from_text(message_text):
 
     address = property_data.get("address", "")
     area = property_data.get("area")
-    if address and address != "확인불가" and _has_area(area):
+    # 저축·캐피탈은 금융사 방처럼 KB를 다시 조회하고, 대부는 대부 방처럼 정리문 시세만 쓴다.
+    if kind != "loan" and address and address != "확인불가" and _has_area(area):
         kb_api_searched = True
         try:
             area_for_kb = str(area).strip() if area else "0"
@@ -251,18 +252,30 @@ def calculate_banks_from_text(message_text):
             lines.append("- " + ", ".join(missing_optional))
         raise CalcHttpError("\n".join(lines))
 
-    results = BaseCalculator.calculate_all_banks(property_data)
+    if kind == "loan":
+        results = BaseCalculator.calculate_all_loans(property_data)
+    else:
+        results = BaseCalculator.calculate_all_banks(property_data)
     formatted = format_all_results(results, property_data)
     if missing_optional:
         formatted += "\n\n추가 정보가 있으면 반영해 드릴게요:\n- " + ", ".join(missing_optional)
     return formatted
 
 
+def calculate_banks_from_text(message_text):
+    return calculate_from_text(message_text, "banks")
+
+
 def calculate_payload(payload):
     summary = str(payload.get("summary") or payload.get("limitSummary") or "")
     request_text = str(payload.get("request") or payload.get("limitRequest") or "")
+    kind = str(payload.get("kind") or payload.get("calculator") or "banks").strip().lower()
+    if kind in ("loan", "loans", "daebu"):
+        kind = "loan"
+    else:
+        kind = "banks"
     if not summary.strip():
         raise CalcHttpError("1차 정리문이 필요합니다.")
     message_text = merge_request(summary, request_text)
-    result = calculate_banks_from_text(message_text)
-    return {"ok": True, "result": result, "message": message_text}
+    result = calculate_from_text(message_text, kind)
+    return {"ok": True, "result": result, "message": message_text, "kind": kind}

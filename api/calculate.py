@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""POST /api/calculate — 정리문과 요청사항으로 저축·캐피탈 한도를 산출한다."""
+"""POST /api/calculate — 정리문과 요청사항으로 저축·캐피탈 또는 대부 한도를 산출한다."""
 import os
 import sys
 
