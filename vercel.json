@@ -4,6 +4,12 @@
     "api/webhook.py": {
       "maxDuration": 60
     },
+    "api/analyze.py": {
+      "maxDuration": 60
+    },
+    "api/calculate.py": {
+      "maxDuration": 60
+    },
     "api/kb-households.js": {
       "memory": 1024,
       "maxDuration": 60
